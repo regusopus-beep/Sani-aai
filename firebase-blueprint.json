@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "region": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Symptom assessment entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symptoms": { "type": "string" },
+        "responseText": { "type": "string" },
+        "triageLevel": { "type": "string", "enum": ["Green", "Yellow", "Red"] },
+        "caseId": { "type": "string" },
+        "location": { "type": "object" },
+        "region": { "type": "string" },
+        "language": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symptoms", "responseText", "triageLevel", "timestamp"]
+    },
+    "HealthInsight": {
+      "title": "HealthInsight",
+      "description": "Disease risks, trending symptoms, and epidemic signs",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["trending_symptom", "disease_risk", "epidemic_sign"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "severity": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "region": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "description", "severity", "region", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/assessments/{assessmentId}": {
+      "schema": "Assessment",
+      "description": "Symptom assessments"
+    },
+    "/healthInsights/{insightId}": {
+      "schema": "HealthInsight",
+      "description": "Public health insights"
+    }
+  }
+}

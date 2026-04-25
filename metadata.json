@@ -1,0 +1,6 @@
+{
+  "name": "SaniAI",
+  "description": "An AI-powered triage and health assistant for East Africa, providing culturally relevant first-aid and medical guidance.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": []
+}

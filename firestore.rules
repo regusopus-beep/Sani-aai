@@ -1,0 +1,78 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isSignedIn() { return request.auth != null; }
+    function isEmailVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() { 
+      return isSignedIn() && (
+        request.auth.token.email == 'alexismupole@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      ); 
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Validation Helpers
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'createdAt']) && 
+             data.keys().size() <= 6 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.createdAt == request.time &&
+             (data.get('displayName', '') is string) &&
+             (data.get('region', '') is string);
+    }
+
+    function isValidAssessment(data) {
+      return data.keys().hasAll(['userId', 'symptoms', 'responseText', 'triageLevel', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.symptoms is string && data.symptoms.size() <= 2000 &&
+             data.responseText is string && data.responseText.size() <= 15000 &&
+             data.triageLevel in ['Green', 'Yellow', 'Red'] &&
+             data.timestamp == request.time &&
+             (data.get('caseId', '') is string) &&
+             (data.get('language', '') is string);
+    }
+
+    function isValidHealthInsight(data) {
+      return data.keys().hasAll(['type', 'title', 'description', 'severity', 'region', 'updatedAt']) &&
+             data.type in ['trending_symptom', 'disease_risk', 'epidemic_sign'] &&
+             data.severity in ['Low', 'Medium', 'High'] &&
+             data.updatedAt == request.time;
+    }
+
+    // 1. Users Collection
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'region']);
+    }
+
+    // 2. Assessments Collection
+    match /assessments/{assessmentId} {
+      allow read: if isOwner(existing().userId) || isAdmin();
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidAssessment(incoming());
+      allow update, delete: if false; // Assessments are immutable records
+    }
+
+    // 3. Health Insights Collection
+    match /healthInsights/{insightId} {
+      allow read: if true; // Publicly readable health trends
+      allow write: if isAdmin();
+    }
+
+    // 4. Admin Access
+    match /admins/{userId} {
+      allow read: if isSignedIn();
+    }
+  }
+}
